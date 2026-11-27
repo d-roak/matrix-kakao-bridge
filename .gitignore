@@ -1,0 +1,9 @@
+/target
+.env
+/appservice/*.yaml
+!/appservice/*.example.yaml
+*.db
+*.db-wal
+*.db-shm
+adbkey
+adbkey.pub

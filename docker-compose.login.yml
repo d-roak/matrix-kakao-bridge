@@ -1,0 +1,7 @@
+# Only while logging in or looking at the screen:
+#   docker compose -f docker-compose.yml -f docker-compose.login.yml up -d redroid
+# then forward the port over SSH and run scrcpy. Re-run without this file to close it.
+services:
+  redroid:
+    ports:
+      - "127.0.0.1:5555:5555"

@@ -1,0 +1,13 @@
+# Lets the bridge post the owner's own KakaoTalk messages as the owner. Whoever holds this
+# as_token can act as the owner. If you already run a double puppet appservice, reuse its token.
+id: doublepuppet
+url: null
+as_token: CHANGE_ME_DOUBLEPUPPET_TOKEN
+hs_token: CHANGE_ME_UNUSED_TOKEN
+sender_localpart: doublepuppet_unused_sender
+rate_limited: false
+namespaces:
+  users:
+    # Only the owner.
+    - exclusive: false
+      regex: '@CHANGE_ME_OWNER_LOCALPART:droak\.sh'

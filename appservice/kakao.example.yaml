@@ -1,0 +1,18 @@
+# Copy to appservice/kakao.yaml, fill in both tokens, and drop into the homeserver's appservice directory.
+id: kakao
+# How the homeserver reaches the bridge.
+url: http://127.0.0.1:29318
+as_token: CHANGE_ME_AS_TOKEN
+hs_token: CHANGE_ME_HS_TOKEN
+sender_localpart: kakaobot
+rate_limited: false
+namespaces:
+  users:
+    - exclusive: true
+      regex: '@kakao_.*:droak\.sh'
+    - exclusive: true
+      regex: '@kakaobot:droak\.sh'
+  aliases:
+    - exclusive: true
+      regex: '#kakao_.*:droak\.sh'
+  rooms: []

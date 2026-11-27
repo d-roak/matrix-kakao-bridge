@@ -1,0 +1,78 @@
+name: matrix-kakao-bridge
+
+services:
+  # Root is needed once, to write Android's adb_keys and to chown the state volume.
+  init:
+    build: .
+    image: matrix-kakao-bridge:local
+    user: "0:0"
+    entrypoint: ["/opt/kmb/init.sh"]
+    network_mode: none
+    environment:
+      KAKAO_UID: ${KAKAO_UID:-}
+      OPERATOR_ADBKEY_PUB: ${OPERATOR_ADBKEY_PUB:-}
+    volumes:
+      - state:/state
+      - android-data:/android
+
+  redroid:
+    # arm64 hosts without 32-bit support: redroid/redroid:14.0.0_64only-latest@sha256:0a611199ba2e0b5d60af39b3327a517f6407231f4352114ed3bd3cbfe2be69aa
+    image: ${REDROID_IMAGE:-redroid/redroid:14.0.0-latest@sha256:a3e654caad74faed03cd5ead057a989e06f507778cda678e5d3b9772e0092f1c}
+    # Android in a container requires full privileges. Use a dedicated VM.
+    privileged: true
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    volumes:
+      - android-data:/data
+    # No ports here. ADB is reachable only on the private network below.
+    networks: [kakao]
+    mem_limit: 4g
+    pids_limit: 2048
+    restart: unless-stopped
+    command:
+      - androidboot.redroid_width=1200
+      - androidboot.redroid_height=1920
+      - androidboot.redroid_dpi=240
+      - androidboot.redroid_fps=15
+      - androidboot.redroid_gpu_mode=guest
+      - androidboot.use_memfd=1
+      - ro.build.characteristics=tablet
+      - ro.product.model=SM-T970
+      - ro.product.brand=Samsung
+      - ro.adb.secure=1
+
+  bridge:
+    image: matrix-kakao-bridge:local
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      redroid:
+        condition: service_started
+    # KakaoTalk's app uid. Unset, the container refuses to start ("unable to find user").
+    user: "${KAKAO_UID:-KAKAO_UID-is-not-set}:${KAKAO_UID:-KAKAO_UID-is-not-set}"
+    # The whole file is passed through, so a mistyped KMB_ setting reaches the bridge and is rejected.
+    env_file: [.env]
+    volumes:
+      - state:/state
+      # Read-write because SQLite WAL readers may need to write the -shm file. The bridge never writes the databases.
+      - android-data:/android
+    # For a homeserver on this host. For a homeserver container, attach its network instead.
+    ports:
+      - "127.0.0.1:29318:29318"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [kakao]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+networks:
+  # Not `internal: true`: KakaoTalk and media downloads need the internet.
+  kakao: {}
+
+volumes:
+  android-data:
+  state:
