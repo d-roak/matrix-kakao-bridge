@@ -164,8 +164,13 @@ Each chat gets a Matrix room; the owner is the only person invited and is joined
 
 The Android volume is mounted read-write in the bridge because SQLite WAL readers need to write `-shm`. The bridge opens databases read-only, but a bug would have enough access to damage app data. The state volume holds the ADB key and the text of sends that are not yet settled.
 
-## Limits
+## Limitations
 
+- **Never run against a real KakaoTalk** (see [Verification status](#verification-status)).
+- Your account can be banned (see [above](#ban-risk-and-kakao-policy)).
+- Needs a dedicated machine, because the Android container is privileged.
+- One owner, one KakaoTalk account, unencrypted Matrix rooms.
+- No independent security review, no `cargo audit`, no release, no license yet.
 - Matrix to KakaoTalk carries text (up to 4000 characters) and images (JPEG/PNG/GIF/WebP, up to 20 MB, no caption). Replies are sent as plain messages.
 - Edits, deletions and reactions made in Matrix do not reach KakaoTalk. Files, video and audio are not sent.
 - Only existing chats can receive messages. Group and open chat sending is especially uncertain.
@@ -223,17 +228,33 @@ cargo test --test tuwunel -- --ignored   # needs Docker
 
 On Linux the Tuwunel test needs `KMB_IT_BIND=0.0.0.0:0`, which exposes a temporary port while it runs.
 
-## Alternatives
+## Comparison
 
-| Project | Summary |
-|---|---|
-| [frrad/mooo](https://github.com/frrad/mooo) | Secondary-device protocol research, a Go client and an early Matrix bridge (MIT) |
-| [libhwang50/kakaobridge](https://github.com/libhwang50/kakaobridge) | mautrix-go bridgev2 bridge speaking the LOCO protocol directly (AGPL-3.0) |
-| [RealLunarProductions/kakao-beeper](https://github.com/RealLunarProductions/kakao-beeper) | mautrix-go bridge for Beeper with a Node LOCO sidecar (MIT) |
-| [dolidolih/Iris](https://github.com/dolidolih/Iris) | Bot backend on Android that watches the KakaoTalk database and sends replies |
-| [rokrokss/kakaotalk-bridge](https://github.com/rokrokss/kakaotalk-bridge) | Plugin connecting KakaoTalk on a virtual device to an AI agent |
-| [JungHoonGhae/openkakao-cli](https://github.com/JungHoonGhae/openkakao-cli) | CLI driving chats through the official macOS app |
-| [matrix-appservice-kakaotalk](https://src.miscworks.net/fair/matrix-appservice-kakaotalk) | Old node-kakao based Matrix bridge, obsolete ([listing](https://matrix.org/ecosystem/bridges/kakaotalk/)) |
+Read from each project's source and docs on 2026-11-27. None was run, ours included as far as real KakaoTalk goes. "Yes" means the code or docs say so.
+
+### Matrix bridges
+
+| | matrix-kakao-bridge | [mooo](https://github.com/frrad/mooo) | [kakaobridge](https://github.com/libhwang50/kakaobridge) | [kakao-beeper](https://github.com/RealLunarProductions/kakao-beeper) | [matrix-appservice-kakaotalk](https://matrix.org/ecosystem/bridges/kakaotalk/) |
+|---|---|---|---|---|---|
+| Reaches KakaoTalk through | official Android app | own LOCO client | own LOCO and REST client | LOCO (Node sidecar) | node-kakao |
+| Runs on | privileged Android container | homeserver | homeserver, PostgreSQL | Beeper account | homeserver |
+| Language | Rust | Go | Go | Go, JavaScript | Python, Node |
+| License | none yet | MIT | AGPL-3.0 | MIT | AGPL-3.0 per listing |
+| Receive | text, media | text, media | text, media | text, media | unknown in detail |
+| Send | text, images | text, images, video, audio, files (partial) | text, images, video, files | text, media (README says images only) | unknown in detail |
+| History backfill | local database, 50 per chat | opt-in | recent messages at login | 30 per new chat | unknown |
+| Edits and deletes | KakaoTalk to Matrix | both ways, partial | KakaoTalk to Matrix | deletes to Matrix | deletes |
+| Status | untested on real KakaoTalk | pre-alpha | active, last commit 2026-11-11 | active, last commit 2026-11-11 | listed as obsolete |
+
+Using the official app is the one reason to pick this bridge: it does not reimplement the protocol. That has not been shown to lower the ban risk. kakao-beeper's README says LOCO access breaks Kakao's terms and may get an account limited.
+
+### Related tools that are not Matrix bridges
+
+| Project | What it is | How it works |
+|---|---|---|
+| [Iris](https://github.com/dolidolih/Iris) | Bot backend with an HTTP and WebSocket API | Reads the database on rooted Android and sends replies |
+| [kakaotalk-bridge](https://github.com/rokrokss/kakaotalk-bridge) | MCP server for AI agents; text sending only | Official app on a redroid tablet with a modified Iris |
+| [openkakao-cli](https://github.com/JungHoonGhae/openkakao-cli) | Command line tool for macOS | Drives the official Mac app through Accessibility |
 
 ## Credits
 

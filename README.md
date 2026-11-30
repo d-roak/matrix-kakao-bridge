@@ -166,6 +166,11 @@ Android 볼륨은 브리지에 읽기/쓰기로 마운트됩니다. SQLite WAL�
 
 ## 한계
 
+- **실제 카카오톡에서 실행해 본 적이 없습니다**([검증 상태](#검증-상태) 참고).
+- 계정이 정지될 수 있습니다([위 설명](#계정-정지-위험과-카카오-정책) 참고).
+- Android 컨테이너가 privileged라서 전용 머신이 필요합니다.
+- 소유자 한 명, 카카오톡 계정 하나, 암호화하지 않은 Matrix 방만 지원합니다.
+- 독립적인 보안 검토, `cargo audit`, 릴리스, 라이선스가 아직 없습니다.
 - Matrix → 카카오톡은 텍스트(4000자 이하)와 이미지(JPEG/PNG/GIF/WebP, 20MB 이하, 설명 없이)만 됩니다. 답장은 일반 메시지로 전송됩니다.
 - Matrix에서 한 수정, 삭제, 반응은 카카오톡에 반영되지 않습니다. 파일, 동영상, 음성도 보내지 않습니다.
 - 이미 있는 채팅방에만 보낼 수 있습니다. 단체방과 오픈채팅 전송은 특히 불확실합니다.
@@ -223,17 +228,33 @@ cargo test --test tuwunel -- --ignored   # Docker 필요
 
 Linux에서 Tuwunel 테스트를 돌리려면 `KMB_IT_BIND=0.0.0.0:0`을 설정합니다(테스트 동안 임시 포트가 외부에 열립니다).
 
-## 대안
+## 비교
 
-| 프로젝트 | 설명 |
-|---|---|
-| [frrad/mooo](https://github.com/frrad/mooo) | 보조 기기 프로토콜 연구와 Go 클라이언트, 초기 단계의 Matrix 브리지 (MIT) |
-| [libhwang50/kakaobridge](https://github.com/libhwang50/kakaobridge) | LOCO 프로토콜을 직접 쓰는 mautrix-go bridgev2 브리지 (AGPL-3.0) |
-| [RealLunarProductions/kakao-beeper](https://github.com/RealLunarProductions/kakao-beeper) | Beeper용 mautrix-go 브리지와 Node LOCO 보조 프로세스 (MIT) |
-| [dolidolih/Iris](https://github.com/dolidolih/Iris) | Android에서 카카오톡 DB를 관찰하고 답장을 보내는 봇 백엔드 |
-| [rokrokss/kakaotalk-bridge](https://github.com/rokrokss/kakaotalk-bridge) | 가상 기기의 카카오톡을 AI 에이전트에 연결하는 플러그인 |
-| [JungHoonGhae/openkakao-cli](https://github.com/JungHoonGhae/openkakao-cli) | macOS 공식 앱을 통해 채팅을 다루는 CLI |
-| [matrix-appservice-kakaotalk](https://src.miscworks.net/fair/matrix-appservice-kakaotalk) | node-kakao 기반의 옛 Matrix 브리지. 더 이상 유지되지 않음([목록](https://matrix.org/ecosystem/bridges/kakaotalk/)) |
+2026-11-27에 각 프로젝트의 소스와 문서를 읽고 정리했습니다. 어느 것도 실행해 보지 않았고, 이 브리지도 실제 카카오톡에서는 실행한 적이 없습니다. 각 항목은 코드나 문서에 적힌 내용입니다.
+
+### Matrix 브리지
+
+| | matrix-kakao-bridge | [mooo](https://github.com/frrad/mooo) | [kakaobridge](https://github.com/libhwang50/kakaobridge) | [kakao-beeper](https://github.com/RealLunarProductions/kakao-beeper) | [matrix-appservice-kakaotalk](https://matrix.org/ecosystem/bridges/kakaotalk/) |
+|---|---|---|---|---|---|
+| 카카오톡 접속 방식 | 공식 Android 앱 | 자체 LOCO 클라이언트 | 자체 LOCO·REST 클라이언트 | LOCO (Node 보조 프로세스) | node-kakao |
+| 실행 환경 | privileged Android 컨테이너 | homeserver | homeserver, PostgreSQL | Beeper 계정 | homeserver |
+| 언어 | Rust | Go | Go | Go, JavaScript | Python, Node |
+| 라이선스 | 아직 없음 | MIT | AGPL-3.0 | MIT | AGPL-3.0 (목록 기준) |
+| 수신 | 텍스트, 미디어 | 텍스트, 미디어 | 텍스트, 미디어 | 텍스트, 미디어 | 세부 내용 미확인 |
+| 전송 | 텍스트, 이미지 | 텍스트, 이미지, 동영상, 음성, 파일 (일부) | 텍스트, 이미지, 동영상, 파일 | 텍스트, 미디어 (README에는 이미지만) | 세부 내용 미확인 |
+| 과거 대화 가져오기 | 로컬 DB, 방당 50개 | 선택 설정 | 로그인 시 최근 메시지 | 새 방당 30개 | 미확인 |
+| 수정·삭제 | 카카오톡 → Matrix | 양방향 (일부) | 카카오톡 → Matrix | 삭제를 Matrix에 반영 | 삭제 |
+| 상태 | 실제 카카오톡 미검증 | pre-alpha | 개발 중, 마지막 커밋 2026-11-11 | 개발 중, 마지막 커밋 2026-11-11 | 목록에 obsolete로 표시 |
+
+이 브리지를 고를 이유는 하나입니다. 프로토콜을 다시 구현하지 않고 공식 앱을 씁니다. 그렇다고 정지 위험이 낮다는 것이 확인된 것은 아닙니다. kakao-beeper의 README는 LOCO 접속이 카카오 약관 위반이며 계정이 제한될 수 있다고 밝힙니다.
+
+### Matrix 브리지가 아닌 관련 도구
+
+| 프로젝트 | 종류 | 동작 방식 |
+|---|---|---|
+| [Iris](https://github.com/dolidolih/Iris) | HTTP·WebSocket API를 제공하는 봇 백엔드 | 루팅한 Android에서 DB를 읽고 답장 전송 |
+| [kakaotalk-bridge](https://github.com/rokrokss/kakaotalk-bridge) | AI 에이전트용 MCP 서버, 전송은 텍스트만 | redroid 태블릿의 공식 앱과 수정한 Iris |
+| [openkakao-cli](https://github.com/JungHoonGhae/openkakao-cli) | macOS용 명령줄 도구 | 손쉬운 사용(Accessibility)으로 공식 Mac 앱 조작 |
 
 ## 참고한 프로젝트
 
